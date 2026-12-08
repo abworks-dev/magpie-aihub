@@ -20,6 +20,8 @@ const defaults = {
   defaultApi: 'responses', models: [], autoCreateKeys: false, bareModelIds: false,
   evictIdleKeys: true, evictIdleDays: 7, keyDefaultsMigrated: false,
   platforms: [...PLATFORMS], autoPlatforms: true, monitorPort: 19871,
+  modelsDevUrl: 'https://models.dev/api.json',
+  modelsDevTimeoutMs: 4_000, modelsDevRefreshMs: 12 * 60 * 60 * 1000,
   // Deprecated: the page service is always on, so this stored option is accepted
   // for older installs and otherwise ignored.
   monitorEnabled: false,
@@ -53,6 +55,7 @@ export function settings(raw = {}) {
     breakerWindowMs: [10_000, 3_600_000], breakerMinSamples: [1, 100], breakerFailureRate: [0, 1],
     priceAlertRatio: [0.01, 10], dailyBudget: [0, 1_000_000],
     endpointCooldownMs: [1_000, 3_600_000], spreadBand: [1, 5], maxInflightPerGroup: [0, 1000],
+    modelsDevTimeoutMs: [500, 30_000], modelsDevRefreshMs: [60_000, 7 * 24 * 60 * 60 * 1000],
   };
   for (const [key, [min, max]] of Object.entries(numbers)) {
     if (typeof o[key] !== 'number' || !Number.isFinite(o[key]) || o[key] < min || o[key] > max)
@@ -68,6 +71,10 @@ export function settings(raw = {}) {
   }
   o.platformCaps = { ...o.platformCaps };
   if (!['responses', 'chat'].includes(o.defaultApi)) throw new Error('Invalid defaultApi');
+  // '' or 'off' disables the models.dev limit tier; any other value must be an
+  // http(s) URL (a mirror of the catalog, for networks that block models.dev).
+  if (typeof o.modelsDevUrl !== 'string' || (o.modelsDevUrl && o.modelsDevUrl !== 'off' && !/^https?:\/\//i.test(o.modelsDevUrl)))
+    throw new Error('Invalid modelsDevUrl: expected an http(s) URL, "" or "off"');
   if (!['sticky', 'failover', 'balance'].includes(o.endpointMode)) throw new Error('Invalid endpointMode');
   if (!['off', 'p2c', 'weighted'].includes(o.spread)) throw new Error('Invalid spread');
   o.endpoints = parseEndpoints(o.endpoints);

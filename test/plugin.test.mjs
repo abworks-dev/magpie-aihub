@@ -20,7 +20,7 @@ test('entry exports only supported module and registers correct config SDKs', as
 });
 
 test('manual auth bundle remains secret and loader uses dedicated internal placeholder', async () => {
-  const hooks = await entry.server({ client: {} });
+  const hooks = await entry.server({ client: {} }, { modelsDevUrl: '' });
   const result = await hooks.auth.methods[0].authorize({ keys: JSON.stringify([{ groupId: 1, key: 'FAKE_TEST_KEY', multiplier: 0.1, models: ['model'] }]) });
   assert.equal(result.type, 'success');
   assert.equal(JSON.parse(result.key).mode, 'manual');
@@ -53,7 +53,7 @@ test('managed discovery retains the last model list during outages without creat
     return Response.json({ code: 0, data: fixtures[path] });
   };
   try {
-    const hooks = await entry.server({ client: { auth: { set: () => assert.fail('discovery must not persist new keys') } } });
+    const hooks = await entry.server({ client: { auth: { set: () => assert.fail('discovery must not persist new keys') } } }, { modelsDevUrl: '' });
     const auth = { type: 'api', key: JSON.stringify({ version: 1, mode: 'managed', instanceId: 'fresh-managed', access: 'synthetic-access', keys: [] }) };
     const models = await hooks.provider.models({ models: {} }, { auth });
     assert.deepEqual(Object.keys(models), ['advertised-model']);
@@ -94,7 +94,7 @@ test('session header is scoped to this provider', async () => {
 });
 
 test('chat default still discovers Gemini Responses and sets its platform header', async () => {
-  const hooks = await entry.server({ client: {} }, { defaultApi: 'chat' });
+  const hooks = await entry.server({ client: {} }, { defaultApi: 'chat', modelsDevUrl: '' });
   const data = manualBundle(JSON.stringify([{ groupId: 1, platform: 'gemini', key: 'SYNTHETIC', multiplier: 0.1, models: ['gemini-test'] }]));
   const models = await hooks.provider.models({}, { auth: { key: JSON.stringify({ version: 1, mode: 'manual', instanceId: 'gemini-default', keys: data }) } });
   assert.equal(models['gemini::gemini-test'].api.npm, '@ai-sdk/openai');
@@ -191,7 +191,7 @@ test('model discovery failure keeps the provider catalogue instead of blanking i
 });
 
 test('provider models expose Magpie reasoning variants for reasoning-capable families', async () => {
-  const hooks = await entry.server({ client: {} });
+  const hooks = await entry.server({ client: {} }, { modelsDevUrl: '' });
   const data = manualBundle(JSON.stringify([{ groupId: 1, key: 'SYNTHETIC', multiplier: 0.1, models: ['gpt-5.6', 'text-embedding-3-large'] }]));
   const models = await hooks.provider.models({ models: {} }, { auth: { key: JSON.stringify({ version: 1, mode: 'manual', instanceId: 'reasoning-default', keys: data }) } });
   assert.equal(models['gpt-5.6'].capabilities.reasoning, true);

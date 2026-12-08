@@ -2,7 +2,7 @@
 
 面向 **aihub.top 普通消费者** 的 Magpie Provider 插件。用自己的账户或分组 Key，在 Magpie 中提供一个 `aihub-auto` 上游入口，按倍率和延迟选组、保留会话线路、在首次响应前有限重试。
 
-**版本：v0.9.7（预发布）。** 本版让模型选择器自动显示上游支持的推理强度：按模型家族与 AIHub 分组策略（`max_reasoning_effort` / `reasoning_effort_mappings`）生成可选档位，用户选中后自动写入 Responses、Chat Completions 或 Anthropic Messages 请求。v0.9.6 让平台列表不再写死：默认开启 `autoPlatforms`，从 AIHub 分组目录自动识别上游平台并加入可用平台，插件升级不必为新平台重新发版。v0.9.5 改进了账户会话过期后的恢复：某个 AIHub 账号的会话失效时，供应商与模型列表不再整块消失，而是保留上次成功的结果、在该账号旁提示「重新登录」，并给出用同一邮箱恢复的路径；监控页也会按账号提示过期，即使仍有缓存的余额。v0.9.4 将每账户专用 Key 默认上限提高到 32，达限时按需清理闲置的专用 Key，并在供应商或模型目录暂时加载失败时保留上次成功结果。
+**版本：v0.9.9（预发布）。** 本版让模型选择器自动显示上游支持的推理强度：按模型家族与 AIHub 分组策略（`max_reasoning_effort` / `reasoning_effort_mappings`）生成可选档位，用户选中后自动写入 Responses、Chat Completions 或 Anthropic Messages 请求。v0.9.6 让平台列表不再写死：默认开启 `autoPlatforms`，从 AIHub 分组目录自动识别上游平台并加入可用平台，插件升级不必为新平台重新发版。v0.9.5 改进了账户会话过期后的恢复：某个 AIHub 账号的会话失效时，供应商与模型列表不再整块消失，而是保留上次成功的结果、在该账号旁提示「重新登录」，并给出用同一邮箱恢复的路径；监控页也会按账号提示过期，即使仍有缓存的余额。v0.9.4 将每账户专用 Key 默认上限提高到 32，达限时按需清理闲置的专用 Key，并在供应商或模型目录暂时加载失败时保留上次成功结果。
 
 v0.9.3 让监控页扛得住插件宿主重载：连不上页面服务时先自动重试一次，仍失败就显示「宿主刚重载」的说明和重试按钮，而不是把浏览器的 NetworkError 原样甩出来（更新插件、保存设置都会触发宿主重载，页面服务会短暂停摆）。v0.9.2 把默认端点改成 `aihub.top` 与 `aihub.dog` 两行（两者同一账号库），并把边缘故障的判据收紧为「HTML 网关页，或非 JSON 的 502/504」——纯文本 503 属于上游繁忙，不换入口。v0.9.0 新增「AIHub 端点」：可配置多个入口主机，只在**边缘故障**（DNS 失败、连接重置、非 JSON 的 502/504、网关 HTML 页）时换到下一个，AIHub 自己返回的 JSON 错误不换；另加 `spread` 流量分散（P2C / 加权随机，默认关）与 `maxInflightPerGroup` 单分组在途上限（默认 0 = 不限），默认行为不变。v0.8.0 起，未显式配置上下文窗口时按平台与模型名取一组保守默认值（AIHub 的 `/v1/models` 与模型卡都不发布该字段），模型行尾可用 `|context|output` 覆盖。 平台列表不再写死：默认开启 `autoPlatforms`，从 AIHub 分组目录自动识别上游平台并加入可用平台，插件升级不必为新平台重新发版。内置 `openai`、`deepseek`、`zhipu`、`kimi`、`grok`、`gemini` 六个平台，并预置 `anthropic` / `claude`、`antigravity`、`minimax`、`opencode-go`、`typesafe`、`commandcode`、`cline` 的协议推断；未知平台按模型前缀推断（`claude…` → Anthropic Messages，`gemini…` → 原生 Gemini），其余按默认协议。非 OpenAI 模型使用 `platform::model` 命名空间，仅在**同平台、同模型**的分组间 failover。Gemini 可显式选择 Responses 或原生 Gemini 协议；Anthropic 平台通过宿主 `@ai-sdk/anthropic` 调用 `/v1/messages`；其他平台支持 Responses / Chat Completions。外部平台接口依据公开文档与公开代码核对，**不代表所有平台真实调用均已实测**。v0.3.0 新增账户余额卡、每账户 Key 上限与余额阈值暂停建 Key；v0.3.1 在页面令牌过期时自动重载一次，并把服务端拒绝快照的 `error.code` 显示在监控页，便于区分令牌过期与入口代理改写。v0.7.1 起用 Magpie 的 `auth.usage` 钩子在宿主「用量 → 概览」给出本账户的卡片：钱包余额，以及按平台配额汇总的今日/本周/本月预算使用。
 
@@ -118,7 +118,10 @@ github:abworks-dev/magpie-aihub
 | `priceAlertRatio` | `0.2` | 分组真实价格相对上次观测变化超过该比例（0.2 = 20%）时在监控页提示；只提示，不参与路由 |
 | `breakerWindowMs` / `breakerMinSamples` / `breakerFailureRate` | `300000` / `5` / `0.5` | 滑动窗口熔断：窗口内失败数达到样本下限且失败率超阈值才冷却该分组，避免一次抖动把好分组踢掉 |
 | `defaultApi` | `responses` | 默认协议；可设 `chat`，Gemini 自动发现仍使用 Responses；原生 Gemini 须显式配置 |
-| `models` | `[]` | 字符串 ID 或 `{id, platform?, api?, context?, output?}`；空列表自动发现；不写 `context` / `output` 时按平台与模型名取保守默认值（Gemini 1M、GPT-5 400k、GLM-4.5+ 200k 等），显式值优先 |
+| `models` | `[]` | 字符串 ID 或 `{id, platform?, api?, context?, output?}`；空列表自动发现；不写 `context` / `output` 时按三级解析（见下文），显式值优先 |
+| `modelsDevUrl` | `https://models.dev/api.json` | 规则表未命中时查询的在线模型目录；设 `off` 或空字符串禁用在线查询，也可指向镜像（网络不通 models.dev 时） |
+| `modelsDevTimeoutMs` | `4000` | 在线目录单次请求超时；超时或不可达即按本地默认值处理，一次发现最多付出一次超时代价 |
+| `modelsDevRefreshMs` | `43200000` | 在线目录的进程内缓存时长（默认 12 小时）；失败后有 60 秒的短重试间隔 |
 | `monitorPort` | `19871` | 页面服务与监控的回环端口；默认候选，**尚未在生产分配或确认可用** |
 | `firstByteTimeoutMs` / `totalTimeoutMs` | `30000` / `90000` | 单次首字节期限 / 路由与首字节总预算；输出后不截断长流 |
 | `refreshMs` / `maxStaleMs` | `60000` / `600000` | 按需目录刷新间隔 / 故障时旧目录可用上限 |
@@ -126,7 +129,7 @@ github:abworks-dev/magpie-aihub
 
 **升级已有安装：** 宿主加载新版时，未迁移配置中的 8 或 16（或未设置）会按每账户 32 把生效；此前关闭或未设置的自动闲置清理会按开启生效。已设的其他上限、闲置天数及其他设置不变。打开页面不会自动写配置或重载宿主；保存一次设置后会记录此次迁移，以后即使把上限改回 8 或 16、关闭自动清理，也不会再被覆盖。
 
-发现模型时上下文/输出按平台与模型名取保守默认值（家族未知时回落到 128000/16384），这些是显示用的占位猜测，不代表厂商规格；可在模型行尾用 `|context|output` 显式配置。模型成本字段的未知占位 0 不表示免费；实际计费以 AIHub 为准。监控缺失指标使用 `null`，不伪装为零。
+发现模型时上下文/输出按三级解析：**① 内置规则表**（按平台与模型名匹配，主流家族已对照 models.dev、Bedrock 模型卡与厂商文档校准，表优先于在线目录）；**② models.dev 在线目录**（表未命中时查询 `modelsDevUrl`，进程内缓存、带超时与代理，日期快照/`:free` 后缀/点号版本会归一化后再匹配）；**③ 本地默认**（在线不可达、超时或目录里也没有时，回落到平台默认与 128000/16384 占位）。这些是显示与预算用的占位猜测，不代表厂商规格；可在模型行尾用 `|context|output` 显式配置，显式值始终最优先。模型成本字段的未知占位 0 不表示免费；实际计费以 AIHub 为准。监控缺失指标使用 `null`，不伪装为零。
 
 ## 页面、只读监控与密钥错误
 
