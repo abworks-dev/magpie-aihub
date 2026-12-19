@@ -7,6 +7,8 @@ test('defaultLimits guesses per platform family', () => {
   assert.deepEqual(defaultLimits('gemini', 'gemini-2.5-pro'), { context: 1_048_576, output: 65_536 });
   assert.deepEqual(defaultLimits('gemini', 'gemini-1.5-flash'), { context: 1_048_576, output: 8_192 });
   assert.deepEqual(defaultLimits('openai', 'gpt-5.1'), { context: 400_000, output: 128_000 });
+  assert.deepEqual(defaultLimits('openai', 'gpt-6.2-sol'), { context: 920_000, output: 128_000 });
+  assert.deepEqual(defaultLimits('openai', 'gpt-6.3-astra'), { context: 920_000, output: 128_000 });
   assert.deepEqual(defaultLimits('openai', 'gpt-4.1-mini'), { context: 1_000_000, output: 32_768 });
   assert.deepEqual(defaultLimits('openai', 'o3-mini'), { context: 200_000, output: 100_000 });
   assert.deepEqual(defaultLimits('openai', 'o4-mini'), { context: 200_000, output: 100_000 });

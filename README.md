@@ -118,7 +118,7 @@ github:abworks-dev/magpie-aihub
 | `priceAlertRatio` | `0.2` | 分组真实价格相对上次观测变化超过该比例（0.2 = 20%）时在监控页提示；只提示，不参与路由 |
 | `breakerWindowMs` / `breakerMinSamples` / `breakerFailureRate` | `300000` / `5` / `0.5` | 滑动窗口熔断：窗口内失败数达到样本下限且失败率超阈值才冷却该分组，避免一次抖动把好分组踢掉 |
 | `defaultApi` | `responses` | 默认协议；可设 `chat`，Gemini 自动发现仍使用 Responses；原生 Gemini 须显式配置 |
-| `models` | `[]` | 字符串 ID 或 `{id, platform?, api?, context?, output?}`；空列表自动发现；不写 `context` / `output` 时按平台与模型名取保守默认值（Gemini 1M、GPT-5 400k、GLM-4.5+ 200k 等），显式值优先 |
+| `models` | `[]` | 字符串 ID 或 `{id, platform?, api?, context?, output?}`；空列表自动发现；不写 `context` / `output` 时优先用 models.dev 的 `limit`（context/input/output），取不到再按平台与模型名取保守默认值（Gemini 1M、GPT-5 400k、GLM-4.5+ 200k 等），显式值优先 |
 | `monitorPort` | `19871` | 页面服务与监控的回环端口；默认候选，**尚未在生产分配或确认可用** |
 | `firstByteTimeoutMs` / `totalTimeoutMs` | `30000` / `90000` | 单次首字节期限 / 路由与首字节总预算；输出后不截断长流 |
 | `refreshMs` / `maxStaleMs` | `60000` / `600000` | 按需目录刷新间隔 / 故障时旧目录可用上限 |
@@ -126,7 +126,7 @@ github:abworks-dev/magpie-aihub
 
 **升级已有安装：** 宿主加载新版时，未迁移配置中的 8 或 16（或未设置）会按每账户 32 把生效；此前关闭或未设置的自动闲置清理会按开启生效。已设的其他上限、闲置天数及其他设置不变。打开页面不会自动写配置或重载宿主；保存一次设置后会记录此次迁移，以后即使把上限改回 8 或 16、关闭自动清理，也不会再被覆盖。
 
-发现模型时上下文/输出按平台与模型名取保守默认值（家族未知时回落到 128000/16384），这些是显示用的占位猜测，不代表厂商规格；可在模型行尾用 `|context|output` 显式配置。模型成本字段的未知占位 0 不表示免费；实际计费以 AIHub 为准。监控缺失指标使用 `null`，不伪装为零。
+发现模型时优先读 models.dev（`https://models.dev/api.json`，进程内缓存 24 小时）里同 id 的条目：`limit.context/input/output` 填上下文与输出，`attachment`、输入模态、`reasoning`、`tool_call`、官方价格与展示名也一并同步；没有该模型、拉取失败或各 provider 的窗口互相矛盾时，才回落到按平台与模型名的保守默认值（家族未知时 128000/16384）。这些值仍只影响宿主显示与预算，路由器不会据此截断请求；可在模型行尾用 `|context|output` 显式配置，显式值始终优先。模型成本字段的未知占位 0 不表示免费；实际计费以 AIHub 为准。监控缺失指标使用 `null`，不伪装为零。
 
 ## 页面、只读监控与密钥错误
 

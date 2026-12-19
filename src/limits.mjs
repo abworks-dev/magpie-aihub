@@ -1,12 +1,27 @@
 // Context/output defaults, guessed from the platform and the model id.
 //
-// AIHub publishes no window size in either place the plugin can read:
-// `GET /v1/models` returns ids only, and the console model cards carry price,
-// alias, health and sample count. Without a value every model would register
-// as 128k/16k, so this table gives a conservative guess per family.
+// AIHub publishes no window size on any endpoint the plugin can read:
+//   - the OpenAI-compatible model list (`/v1/models`) returns ids only.
+//   - account API `GET /api/v1/groups/available` and `/api/v1/groups/rates`
+//     return multiplier, quotas and group metadata — no `context`/`output`.
+//   - hall `GET /api/v2/public/providers?view=catalogue` model cards carry
+//     price, alias, health and sample count; the only related field is
+//     `long_context_pricing_enabled` (boolean), not a window size.
+// Discovery consults models.dev first (src/modelsdev.mjs); this table is the
+// fallback for models the registry lacks or reports ambiguously, where every
+// number is still a per-family guess. An explicit `context`/`output` on a
+// model entry always wins.
 //
-// These are placeholders, not vendor specifications. A model entry that
-// declares `context` or `output` always wins, and a wrong guess only affects
+// Measured 2026-12-18 (gpt-6.2-sol, an account group key, `POST /v1/chat/completions`,
+// max_tokens=1, repeated pangram input):
+//   920,624 prompt tokens accepted; ~921,700 rejected with
+//   `context_length_exceeded` (the error carries no number, so the bracket comes
+//   from `usage.prompt_tokens` of the accepted calls). Window is therefore
+//   ~920k-922k tokens; the gpt-6 rule keeps 920,000, just inside the accepted
+//   side. The `output` cap is still a placeholder: `max_tokens=2,000,000` is
+//   accepted, so the API does not validate it and it cannot be measured this way.
+//
+// These are placeholders, not vendor specifications. A wrong guess only affects
 // how the host displays and budgets a window — the router never truncates or
 // rejects a request against this number.
 
@@ -20,6 +35,8 @@ const PLATFORM_DEFAULTS = {
 // Ordered: the first pattern that matches the bare, lower-cased model id wins.
 const RULES = {
   openai: [
+    // GPT-6 family: measured bracket lives in the header (920,624 accepted, ~921,700 rejected).
+    [/^gpt-6/, { context: 920_000, output: 128_000 }],
     [/^gpt-5/, { context: 400_000, output: 128_000 }],
     [/^gpt-4\.1/, { context: 1_000_000, output: 32_768 }],
     [/^gpt-4o/, { context: 128_000, output: 16_384 }],

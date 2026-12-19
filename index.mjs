@@ -5,6 +5,7 @@ import { Account, accountSaver } from './src/account.mjs';
 import { Router } from './src/router.mjs';
 import { modelDescriptor, protocolBase, protocolNpm } from './src/platforms.mjs';
 import { defaultLimits } from './src/limits.mjs';
+import { loadModelsDev } from './src/modelsdev.mjs';
 import { startService } from './src/service.mjs';
 import { monitorSnapshot } from './src/telemetry.mjs';
 import { usageCard } from './src/usage.mjs';
@@ -173,18 +174,26 @@ async function AIHubPlugin({ client }, initialOptions = {}) {
           return Object.keys(known).length ? known : item.lastDiscoveredModels ?? known;
         }
         lastDiscoveryError = '';
+        const meta = await loadModelsDev().catch(() => null);
         const models = Object.fromEntries(ids.map(id => {
           const descriptor = modelDescriptor(id, descriptorApi(id, options.defaultApi));
           const key = options.bareModelIds ? descriptor.modelId : id;
           const guessed = defaultLimits(descriptor.platform, descriptor.modelId);
+          const published = meta?.get(descriptor.modelId) ?? null;
           const reasoning = item.router.modelInfo(id);
           return [key, {
-          id: key, providerID: PROVIDER, name: key,
+          id: key, providerID: PROVIDER, name: published?.name ?? key,
           api: { id: descriptor.modelId, url: protocolBase(descriptor.api), npm: protocolNpm(descriptor.api) },
-          limit: { context: guessed.context, output: guessed.output },
-          capabilities: { reasoning: reasoning.reasoning, toolcall: true, attachment: false, input: { text: true, image: false }, output: { text: true } },
-          cost: { input: 0, output: 0, cache: { read: 0, write: 0 } },
-          variants: reasoning.variants, headers: { 'x-aihub-auto-platform': descriptor.platform }, options: {}, release_date: '', status: 'active',
+          limit: { context: published?.context ?? guessed.context, output: published?.output ?? guessed.output },
+          capabilities: {
+            reasoning: reasoning.reasoning,
+            toolcall: true,
+            attachment: published?.attachment === true,
+            input: { text: true, image: published?.modalities?.input?.includes('image') === true },
+            output: { text: true },
+          },
+          cost: published?.cost ?? { input: 0, output: 0, cache: { read: 0, write: 0 } },
+          variants: reasoning.variants, headers: { 'x-aihub-auto-platform': descriptor.platform }, options: {}, release_date: published?.releaseDate ?? '', status: 'active',
         }];
         }));
         item.lastDiscoveredModels = models;
