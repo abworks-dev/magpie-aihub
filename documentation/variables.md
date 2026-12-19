@@ -1,6 +1,6 @@
 # 配置与凭据
 
-插件无环境变量配置入口，无外部依赖；由 Magpie options 和 auth API 配置。固定供应商 aihub-auto、origin 默认 https://aihub.top（「AIHub 端点」里可加多个入口做故障转移，最多 8 个）；Responses / Chat / Anthropic Messages / models base 为 /v1，原生 Gemini 为 /v1beta。见 [配置](../src/config.mjs)、[平台](../src/platforms.mjs)、[清单](../package.json)。v0.9.7 为预发布版本，推理档位为自动能力（无对应配置项），真实生产联调未验证；各平台接口仅按公开代码核对，现有验证为 local mock、Edge 合成代理与官方宿主合成加载。
+插件无环境变量配置入口，无外部依赖；由 Magpie options 和 auth API 配置。固定供应商 aihub-auto、origin 默认 https://aihub.top（「AIHub 端点」里可加多个入口做故障转移，最多 8 个）；Responses / Chat / Anthropic Messages / models base 为 /v1，原生 Gemini 为 /v1beta。见 [配置](../src/config.mjs)、[平台](../src/platforms.mjs)、[清单](../package.json)。v0.9.8 为预发布版本，模型窗口优先取 models.dev（无对应配置项），推理档位为自动能力，真实生产联调未验证；各平台接口仅按公开代码核对，现有验证为 local mock、Edge 合成代理与官方宿主合成加载。
 
 ## 非敏感 options
 

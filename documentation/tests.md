@@ -1,5 +1,14 @@
 # 测试覆盖与验收记录
 
+## v0.9.8 模型窗口对齐 models.dev
+
+2026-12-20，本地 Windows / Node 24 对本版执行 `node --test`：342 项通过，失败、取消、跳过均为 0；`npm run check` exit 0；`npm pack --dry-run` 为 31 个预期文件、版本 0.9.8。新增覆盖：
+
+- `test/modelsdev.test.mjs`：openai 条目优先；没有 openai 条目时必须至少两个 provider 的 limit 一致才采用，冲突即丢弃；`limit.context` 缺失时由 input+output 推导；没有任何窗口的模型不入索引；24 小时缓存命中、并发单飞与过期重取；请求失败清空在途 promise 以便重试。
+- `test/limits.test.mjs`：models.dev 取不到时仍回落到家族兜底表（gpt-6 → 920,000 / 128,000）。
+
+**未端到端验证**：尚未在真实 Magpie 宿主里验证 discovery 注入后的 `limit`、`capabilities`、`cost` 是否被宿主完整采用；models.dev 是社区维护的库，个别值与上游实际窗口可能不一致，显式模型配置仍优先。
+
 ## v0.9.7 模型推理强度自动同步
 
 2026-12-07，本地 Windows / Node 24 对本版执行 `node --test`：335 项通过，失败、取消、跳过均为 0；`npm run check` exit 0；`npm pack --dry-run` 为 30 个预期文件、版本 0.9.7。新增覆盖：
