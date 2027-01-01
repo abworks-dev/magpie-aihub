@@ -52,7 +52,7 @@ magpie plugin --json
 4. 核对模型列表：OpenAI 保留原始 ID；其他平台使用 platform::model。openai / deepseek / zhipu / kimi / grok 选择 responses 或 chat；Gemini 选择 responses 或 gemini 原生协议。原生 Gemini 须显式选择，不凭模型名猜测；客户端发送完整历史。
 5. 有明确小额费用预算后，才做真实短对话、取消、工具调用与会话保持验收。首字节前换组仍可能重复计费；平台之间不互相 failover，不换模型兜底。
 
-两种认证方式均由自定义表单完成，不应另索要普通 API Key。若出现额外 Key 提示，核对插件版本与宿主认证表单并重新打开连接界面。
+各认证方式均由自定义表单完成，不应另索要普通 API Key。若出现额外 Key 提示，核对插件版本与宿主认证表单并重新打开连接界面。
 
 ## 再考虑账户模式
 
@@ -92,7 +92,8 @@ handle @magpie_plugin_service {
 | key_not_imported / key_creation_disabled | 导入该组 Key，或确认创建副作用后启用自动创建 |
 | key_pool_full / key_creation_pending / key_creation_incomplete / key_duplicate | 核对本实例专用名称、远端 Key、池大小与未知创建结果；不盲目重建或清理 |
 | key_sign_in_required / key_session_expired / key_access_denied / key_rate_limited / key_preparation_failed | 重新连接、核对权限/限流/管理接口状态；错误响应已脱敏 |
-| 需要验证码 / 2FA | 转用手工 Key；不公开凭据 |
+| 需要 2FA | 选择「AIHub 账户登录（2FA）」，输入邮箱、密码和验证器当前的 6 位动态码 |
+| 需要交互式人机验证 | 转用手工 Key |
 
 不要提供带登录 query、Authorization、Cookie 或完整 body 的截图/网络导出。安装、页面展示、目录发现、六平台真实计费请求和生产监控是分别验收的步骤。
 

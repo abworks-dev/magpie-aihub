@@ -19,6 +19,65 @@ test('entry exports only supported module and registers correct config SDKs', as
   assert.ok(hooks.auth.methods.every(method => method.keyless === true && typeof method.authorize === 'function'));
 });
 
+test('TOTP sign-in completes on the challenge host and saves only the final credentials', async t => {
+  const hooks = await entry.server({ client: {} });
+  const method = hooks.auth.methods[2];
+  assert.equal(method.prompts[2].type, 'password');
+  const inputs = { email: 'user@example.test', password: 'fixture-password', totp: ' 012345 ' };
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    calls.push(url);
+    const body = JSON.parse(init.body);
+    if (calls.length <= 2) {
+      assert.deepEqual(body, { email: inputs.email, password: inputs.password, turnstile_token: '' });
+      if (calls.length === 1) return new Response(null, { status: 503 });
+      return Response.json({ code: 0, data: { requires_2fa: true, temp_token: 'fixture-challenge' } });
+    }
+    assert.deepEqual(body, { temp_token: 'fixture-challenge', totp_code: '012345' });
+    return Response.json({ code: 0, data: { access_token: 'access', refresh_token: 'refresh' } });
+  });
+  const result = await method.authorize(inputs);
+  assert.deepEqual(calls, [
+    'https://aihub.top/api/v1/auth/login',
+    'https://aihub.dog/api/v1/auth/login',
+    'https://aihub.dog/api/v1/auth/login/2fa',
+  ]);
+  assert.equal(result.type, 'success');
+  const saved = JSON.parse(result.key);
+  assert.equal(saved.access, 'access');
+  assert.equal(saved.refresh, 'refresh');
+  assert.equal(saved.identity, inputs.email);
+  assert.doesNotMatch(JSON.stringify(result), /fixture-password|fixture-challenge|012345/);
+});
+
+test('TOTP sign-in handles missing, invalid and refused codes without replaying the challenge', async t => {
+  const hooks = await entry.server({ client: {} });
+  const [, ordinary, twoFactor] = hooks.auth.methods;
+  const inputs = { email: 'user@example.test', password: 'fixture-password', totp: '123456' };
+  let challenge = { requires_2fa: true };
+  let status = 401;
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async url => {
+    calls++;
+    if (url.endsWith('/login')) return Response.json(challenge);
+    return new Response('fixture-challenge', { status });
+  });
+  for (const totp of ['', '12345', '12345x']) {
+    assert.match((await twoFactor.authorize({ ...inputs, totp })).error, /6 位/);
+  }
+  assert.equal(calls, 0);
+  assert.match((await twoFactor.authorize(inputs)).error, /临时令牌/);
+  challenge = { requires_2fa: true, temp_token: 'fixture-challenge' };
+  assert.match((await ordinary.authorize(inputs)).error, /2FA/);
+  assert.equal(calls, 2);
+  assert.match((await twoFactor.authorize(inputs)).error, /两步验证失败/);
+  status = 429;
+  assert.match((await twoFactor.authorize(inputs)).error, /请求过多/);
+  status = 503;
+  assert.equal((await twoFactor.authorize(inputs)).type, 'failed');
+  assert.equal(calls, 8);
+});
+
 test('manual auth bundle remains secret and loader uses dedicated internal placeholder', async () => {
   const hooks = await entry.server({ client: {} });
   const result = await hooks.auth.methods[0].authorize({ keys: JSON.stringify([{ groupId: 1, key: 'FAKE_TEST_KEY', multiplier: 0.1, models: ['model'] }]) });

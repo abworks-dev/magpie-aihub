@@ -22,7 +22,7 @@ v0.3.1 预发布版本的代码阅读映射。已有 local mock 和 Edge 合成�
 | 路径与边界 | 检查 / 拒绝 | 数据变化 / 远端调用 |
 | --- | --- | --- |
 | 宿主表单 → 手工导入 | 1–32 项；groupId 正整数且唯一；非空 key；非负有限 multiplier；platform 为支持的六平台之一，省略默认 openai；models 为原始 ID 字符串数组 | 新 instanceId、mode:manual、owned:false；不调用账号登录 API |
-| 宿主表单 → 服务端 → AIHub | POST /api/v1/auth/login；拒绝重定向 / 错误 JSON / 非成功 code；2FA 或无 access_token 则失败 | 邮箱 / 密码与空 turnstile_token；保存 access / refresh / expires / identity，不保存密码 |
+| 宿主表单 → 服务端 → AIHub | POST /api/v1/auth/login；拒绝重定向 / 错误 JSON / 非成功 code；遇到两步验证时向同一站点 POST /api/v1/auth/login/2fa，最终必须获得 access_token | 邮箱 / 密码与空 turnstile_token；保存 access / refresh / expires / identity，不保存密码、动态码或临时令牌 |
 | 服务端 → Magpie auth API | authorize 仅返回成功包或 failed；Account 检查 version / mode / keys | 宿主保存 JSON key；UI 不接收凭据 |
 | 已加载连接 fetch / 保存 → 当前认证 | 重新读取并比对 instanceId；断开或切换则拒绝旧连接请求 / 保存 | 保存串行排队，以代次保护 dirty；无 CAS，检查后重连仍可能竞态 |
 | 管理 API 401 → 刷新 | 有 refresh，且 access 未被其他刷新替换时发起 / 合并刷新；等待可取消 | POST /api/v1/auth/refresh 后保存令牌；GET 可重试一次，有 body 的写操作不自动重放 |
