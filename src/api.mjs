@@ -16,7 +16,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function api(path, { token, body, method, signal, headers = {}, fetcher = globalThis.fetch, hosts } = {}) {
+export async function api(path, { token, body, method, signal, headers = {}, fetcher = globalThis.fetch, hosts, withOrigin } = {}) {
   const requestHeaders = new Headers({ accept: 'application/json', ...headers });
   if (token) requestHeaders.set('authorization', `Bearer ${token}`);
   if (body !== undefined) requestHeaders.set('content-type', 'application/json');
@@ -52,7 +52,8 @@ export async function api(path, { token, body, method, signal, headers = {}, fet
     let data;
     try { data = await res.json(); } catch { throw new Error(`AIHub API ${path.split('?')[0]} returned invalid JSON`); }
     if (data && typeof data === 'object' && 'code' in data && String(data.code) !== '0') throw new ApiError(502, path);
-    return data?.data ?? data;
+    const payload = data?.data ?? data;
+    return withOrigin ? { origin, payload } : payload;
   }
   throw lastError ?? new Error(`AIHub API ${path.split('?')[0]} is unreachable`);
 }
@@ -64,7 +65,7 @@ export function list(data) {
 }
 
 export function tokenFields(data, previous = {}) {
-  if (data?.requires_2fa) throw new Error('AIHub requires 2FA; use manual group keys instead.');
+  if (data?.requires_2fa) throw new Error('AIHub requires a new two-factor sign-in');
   if (typeof data?.access_token !== 'string' || !data.access_token) throw new Error('AIHub did not return an access token');
   const seconds = Number(data.expires_in);
   let expires = Number.isFinite(seconds) && seconds > 0 ? Date.now() + seconds * 1000 : 0;
@@ -74,8 +75,30 @@ export function tokenFields(data, previous = {}) {
   return { access: data.access_token, refresh: data.refresh_token || previous.refresh || '', expires };
 }
 
-export async function login(email, password, fetcher, signal) {
-  const data = await api('/api/v1/auth/login', { body: { email, password, turnstile_token: '' }, fetcher, signal });
+export class TwoFactorError extends Error {}
+
+export async function login(email, password, fetcher, signal, totp) {
+  const { origin, payload } = await api('/api/v1/auth/login', {
+    body: { email, password, turnstile_token: '' }, fetcher, signal, withOrigin: true,
+  });
+  let data = payload;
+  if (data?.requires_2fa === true) {
+    if (!totp) throw new TwoFactorError('请使用「AIHub 账户登录（2FA）」并输入验证器的 6 位动态码。');
+    if (typeof data.temp_token !== 'string' || !data.temp_token.trim()) {
+      throw new TwoFactorError('AIHub 未返回两步验证所需的临时令牌，请重新登录。');
+    }
+    // Send the challenge and one-time code only to the host that issued it.
+    try {
+      data = await api('/api/v1/auth/login/2fa', {
+        body: { temp_token: data.temp_token, totp_code: totp }, hosts: [origin], fetcher, signal,
+      });
+    } catch (error) {
+      if ([400, 401, 403, 422].includes(error?.status)) {
+        throw new TwoFactorError('AIHub 两步验证失败，请使用最新的 6 位动态码重新登录。');
+      }
+      throw error;
+    }
+  }
   return { ...tokenFields(data), identity: String(data.user?.email ?? email) };
 }
 

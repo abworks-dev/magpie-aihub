@@ -24,7 +24,7 @@
 | 供应商列表 | providers:list | 无需操作 | 无需操作 | [UI](../ui/app.js)：仅展示，失败不阻止保存 |
 | 认证 JSON | 无入口 | 初次授权返回包 | 授权/刷新/Key 变化保存 | [accountSaver](../src/account.mjs)：断开、不同 instanceId、缺保存 API 拒绝 |
 | 已加载连接推理 | 经宿主调用 | 比对当前认证后允许 | 同左 | [loader](../index.mjs)：旧连接拒绝 |
-| 登录 / refresh | 无入口 | 不调用 | 允许，远端校验 | [API](../src/api.mjs)、[账户](../src/account.mjs)：2FA/缺令牌失败；GET 可刷新后重试；创建 POST 不重放 |
+| 登录 / refresh | 无入口 | 不调用 | 允许，远端校验 | [API](../src/api.mjs)、[账户](../src/account.mjs)：登录可完成 TOTP 验证，缺令牌失败；GET 可刷新后重试；创建 POST 不重放 |
 | 目录 / rates / 大厅 | 无直接入口 | 使用导入数据 | GET 允许 | [目录](../src/account.mjs)：六平台库存与可路由候选区分 |
 | Key 列表 | 无入口 | 不调用 | GET 分页 | [账户](../src/account.mjs)：100 页上限 |
 | 恢复专用 Key | 无入口 | 只用导入 Key | 当前实例精确名称+组+active+唯一 | [keyFor](../src/account.mjs)：重复/pending 未解决拒绝 |

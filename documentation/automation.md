@@ -18,7 +18,8 @@
 
 | 方法 / 路径 | 凭据与条件 | 副作用 |
 | --- | --- | --- |
-| POST `/api/v1/auth/login` | 用户本次邮箱 / 密码，turnstile_token 为空 | 获得账号令牌；2FA 不支持，转用手工 Key |
+| POST `/api/v1/auth/login` | 用户本次邮箱 / 密码，turnstile_token 为空 | 获得账号令牌或两步验证挑战 |
+| POST `/api/v1/auth/login/2fa` | 仅向发起挑战的站点提交 temp_token 和 6 位 totp_code | 获得账号令牌 |
 | POST `/api/v1/auth/refresh` | refresh_token | 刷新账号令牌并写 Magpie auth |
 | GET `/api/v1/groups/available` | 账号 access Bearer | 读取组目录 |
 | GET `/api/v1/groups/rates` | 账号 access Bearer | 读取账号倍率 |

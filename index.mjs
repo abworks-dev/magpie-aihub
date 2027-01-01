@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { PROVIDER, BASE, settings, migrateKeyDefaults, manualBundle, configModels } from './src/config.mjs';
-import { login, setOrigins } from './src/api.mjs';
+import { login, setOrigins, TwoFactorError } from './src/api.mjs';
 import { Account, accountSaver } from './src/account.mjs';
 import { Router } from './src/router.mjs';
 import { modelDescriptor, protocolBase, protocolNpm } from './src/platforms.mjs';
@@ -30,6 +30,39 @@ async function pruneIdleKeys(runtimes, days, apply) {
 
 // Gemini models registered under the Responses shape: the plugin translates them.
 const descriptorApi = (id, fallback) => (id.startsWith('gemini::') ? 'responses' : fallback);
+
+function accountLogin(twoFactor) {
+  const prompts = [
+    { type: 'text', key: 'email', message: 'AIHub 邮箱' },
+    { type: 'password', key: 'password', message: 'AIHub 密码（仅用于本次登录）' },
+  ];
+  if (twoFactor) prompts.push({ type: 'password', key: 'totp', message: '验证器的 6 位动态码' });
+  return {
+    type: 'api', keyless: true, prompts,
+    label: twoFactor ? 'AIHub 账户登录（2FA）' : 'AIHub 账户登录（可管理专用分组 Key）',
+    authorize: async (inputs, context = {}) => {
+      try {
+        const email = typeof inputs?.email === 'string' ? inputs.email.trim() : '';
+        if (!email || typeof inputs?.password !== 'string' || !inputs.password) {
+          return { type: 'failed', error: '请输入 AIHub 邮箱和密码。' };
+        }
+        const totp = twoFactor && typeof inputs.totp === 'string' ? inputs.totp.trim() : '';
+        if (twoFactor && !/^[0-9]{6}$/.test(totp)) {
+          return { type: 'failed', error: '请输入验证器的 6 位动态码。' };
+        }
+        const tokens = await login(email, inputs.password, undefined, context.signal, totp);
+        const data = { version: 1, mode: 'managed', instanceId: randomUUID(), ...tokens, keys: [] };
+        return { type: 'success', key: JSON.stringify(data), metadata: { email: data.identity } };
+      } catch (error) {
+        if (error instanceof TwoFactorError) return { type: 'failed', error: error.message };
+        const reason = error?.status === 401 ? 'AIHub 拒绝登录，请核对邮箱和密码。'
+          : error?.status === 429 ? 'AIHub 登录请求过多，请稍后重试。'
+          : 'AIHub 登录未完成，请检查 AIHub 网站或稍后重试。';
+        return { type: 'failed', error: reason };
+      }
+    },
+  };
+}
 
 async function AIHubPlugin({ client }, initialOptions = {}) {
   const options = settings(migrateKeyDefaults(initialOptions));
@@ -112,29 +145,8 @@ async function AIHubPlugin({ client }, initialOptions = {}) {
             } catch { return { type: 'failed' }; }
           },
         },
-        {
-          type: 'api', keyless: true, label: 'AIHub 账户登录（可管理专用分组 Key）',
-          prompts: [
-            { type: 'text', key: 'email', message: 'AIHub 邮箱' },
-            { type: 'password', key: 'password', message: 'AIHub 密码（仅用于本次登录）' },
-          ],
-          authorize: async (inputs, context = {}) => {
-            try {
-              const email = typeof inputs?.email === 'string' ? inputs.email.trim() : '';
-              if (!email || typeof inputs?.password !== 'string' || !inputs.password) {
-                return { type: 'failed', error: '请输入 AIHub 邮箱和密码。' };
-              }
-              const tokens = await login(email, inputs.password, undefined, context.signal);
-              const data = { version: 1, mode: 'managed', instanceId: randomUUID(), ...tokens, keys: [] };
-              return { type: 'success', key: JSON.stringify(data), metadata: { email: data.identity } };
-            } catch (error) {
-              const reason = error?.status === 401 ? 'AIHub 拒绝登录，请核对邮箱和密码。'
-                : error?.status === 429 ? 'AIHub 登录请求过多，请稍后重试。'
-                : 'AIHub 登录未完成，请检查 AIHub 网站或稍后重试。';
-              return { type: 'failed', error: reason };
-            }
-          },
-        },
+        accountLogin(false),
+        accountLogin(true),
       ],
       loader: async getAuth => {
         const auth = await getAuth();
